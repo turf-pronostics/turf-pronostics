@@ -1,0 +1,43 @@
+name: TURF-PRONOSTICS quotidien
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6,7 * * *"
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer les fichiers
+        uses: actions/checkout@v4
+
+      - name: Vérifier l'heure de Paris
+        id: heure
+        run: echo "heure=$(TZ=Europe/Paris date +%H)" >> "$GITHUB_OUTPUT"
+
+      - name: Installer Python
+        if: steps.heure.outputs.heure == '08'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Installer les dépendances
+        if: steps.heure.outputs.heure == '08'
+        run: pip install -r requirements.txt
+
+      - name: Générer les pronostics et le visuel
+        if: steps.heure.outputs.heure == '08'
+        run: python generate.py
+
+      - name: Publier les fichiers générés
+        if: steps.heure.outputs.heure == '08'
+        run: |
+          git config user.name "TURF-PRONOSTICS"
+          git config user.email "actions@users.noreply.github.com"
+          git add feed.xml affiche-quinte.png
+          git diff --cached --quiet || git commit -m "Mise à jour quotidienne des pronostics"
+          git push
